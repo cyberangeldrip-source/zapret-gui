@@ -1,0 +1,75 @@
+name: Build & Release
+
+# Push a version tag (e.g. v1.0.0) and GitHub builds the installer and
+# attaches it to a Release automatically. You can also run it manually from the
+# Actions tab ("Run workflow") to test the build without publishing a release.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Download zapret bundle (Flowseal)
+        shell: pwsh
+        run: ./fetch_zapret.ps1
+
+      - name: Build ZapretGUI.exe
+        run: pyinstaller zapret-gui.spec --noconfirm
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = $tag -replace '^v', ''
+          if (-not $ver -or $tag -eq 'main') { $ver = '1.0.0' }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Building version $ver"
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=${{ steps.ver.outputs.version }} installer.iss
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZapretGUI-Setup
+          path: |
+            Output/ZapretGUI-Setup.exe
+            dist/ZapretGUI.exe
+
+      - name: Publish to Releases
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Zapret GUI ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            Output/ZapretGUI-Setup.exe
+            dist/ZapretGUI.exe

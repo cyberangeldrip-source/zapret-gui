@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# PyInstaller build output
+build/
+dist/
+*.spec.bak
+
+# Inno Setup output
+Output/
+
+# Downloaded zapret bundle (fetched by fetch_zapret.ps1 at build time)
+vendor/zapret/
+
+# Local app data / logs
+crash.log
+*.log
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
